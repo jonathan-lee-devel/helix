@@ -1,0 +1,29 @@
+# The smallest useful helix file: build one service, then deploy it.
+#
+#   export HELIX_JENKINS_USER=<you> HELIX_JENKINS_TOKEN=<api-token>
+#   helix run examples/local.yaml
+
+version: 1
+name: local
+
+jenkins:
+  url: http://localhost:8080  # credentials come from the environment
+
+pipelines:
+  - id: test
+    job: test
+
+  - id: test1
+    job: test1
+
+  - id: test2
+    job: test2
+
+  - id: test3
+    job: test3
+
+  - id: test4
+    job: test4
+
+  - id: test5
+    job: test5

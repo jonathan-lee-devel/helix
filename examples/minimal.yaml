@@ -1,0 +1,20 @@
+# The smallest useful helix file: build one service, then deploy it.
+#
+#   export HELIX_JENKINS_USER=<you> HELIX_JENKINS_TOKEN=<api-token>
+#   helix run examples/minimal.yaml
+
+version: 1
+name: minimal
+
+jenkins:
+  url: https://jenkins.example.com   # credentials come from the environment
+
+pipelines:
+  - id: build
+    job: services/web/build
+    params: { BRANCH: main }
+
+  - id: deploy
+    job: services/web/deploy
+    needs: [build]                    # deploy waits for build to succeed
+    params: { ENV: staging }

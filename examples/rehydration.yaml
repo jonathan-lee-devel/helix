@@ -1,0 +1,54 @@
+# Example helix orchestration: a small rehydration where every service is built
+# and then deployed, with a final smoke test gating on all deploys.
+#
+# Run it with:
+#   export HELIX_JENKINS_USER=<you> HELIX_JENKINS_TOKEN=<api-token>
+#   export HELIX_SLACK_WEBHOOK=https://hooks.slack.com/services/...
+#   helix validate examples/rehydration.yaml   # static checks, no Jenkins calls
+#   helix plan     examples/rehydration.yaml   # show execution order
+#   helix run      examples/rehydration.yaml   # execute (writes a resumable journal)
+#
+# If a run is interrupted, resume it without re-triggering finished/in-flight jobs:
+#   helix resume ~/.helix/runs/<run-id>.jsonl
+
+version: 1
+name: full-rehydration
+
+jenkins:
+  url: https://jenkins.example.com   # credentials come from the environment
+
+concurrency: 6
+
+defaults:
+  poll_interval: 10s
+  timeout: 30m
+  on_failure: skip-dependents        # skip-dependents | abort-run | continue
+
+notify:
+  - type: webhook
+    url_env: HELIX_SLACK_WEBHOOK      # the URL itself is never stored in the file
+    on: [complete]                    # complete | success | failure
+
+pipelines:
+  - id: build-auth
+    job: services/auth/build
+    params: { BRANCH: main }
+
+  - id: build-cart
+    job: services/cart/build
+    params: { BRANCH: main }
+
+  - id: deploy-auth
+    job: services/auth/deploy
+    needs: [build-auth]
+    params: { ENV: staging }
+    prompt: [CONFIRM_TOKEN]           # prompted at run start if no value above
+
+  - id: deploy-cart
+    job: services/cart/deploy
+    needs: [build-cart]
+    params: { ENV: staging }
+
+  - id: smoke
+    job: smoke/run
+    needs: [deploy-auth, deploy-cart]
