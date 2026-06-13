@@ -15,11 +15,24 @@ import (
 func newResumeCmd() *cobra.Command {
 	var nonInteractive bool
 	cmd := &cobra.Command{
-		Use:   "resume <journal.jsonl>",
+		Use:   "resume [journal.jsonl]",
 		Short: "Reconnect to an interrupted run and finish it without re-triggering",
-		Args:  cobra.ExactArgs(1),
+		Long: "Reconnect to an interrupted run and finish it without re-triggering.\n\n" +
+			"With no argument, resumes the most recently modified journal in ~/.helix/runs.",
+		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return resumeJournal(args[0], nonInteractive)
+			journalPath := ""
+			if len(args) == 1 {
+				journalPath = args[0]
+			} else {
+				p, err := latestJournalPath()
+				if err != nil {
+					return err
+				}
+				journalPath = p
+				fmt.Printf("Resuming most recent journal: %s\n", journalPath)
+			}
+			return resumeJournal(journalPath, nonInteractive)
 		},
 	}
 	cmd.Flags().BoolVar(&nonInteractive, "non-interactive", false, "fail instead of prompting for missing inputs")
