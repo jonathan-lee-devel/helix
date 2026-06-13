@@ -58,14 +58,53 @@ func resumeStateFrom(rp *journal.Replay) (seed map[string]engine.NodeResult, res
 	return seed, resume
 }
 
-// defaultJournalPath builds ~/.helix/runs/<runID>.jsonl (falling back to a
-// relative dir if the home directory is unknown).
-func defaultJournalPath(name string) string {
-	dir := ".helix/runs"
+// runsDir is where journals live: ~/.helix/runs (falling back to a relative dir
+// if the home directory is unknown).
+func runsDir() string {
 	if home, err := os.UserHomeDir(); err == nil {
-		dir = filepath.Join(home, ".helix", "runs")
+		return filepath.Join(home, ".helix", "runs")
 	}
-	return filepath.Join(dir, newRunID(name)+".jsonl")
+	return ".helix/runs"
+}
+
+// defaultJournalPath builds ~/.helix/runs/<runID>.jsonl.
+func defaultJournalPath(name string) string {
+	return filepath.Join(runsDir(), newRunID(name)+".jsonl")
+}
+
+// latestJournalPath returns the most recently modified journal in the runs dir.
+// Run IDs are time-ordered, but modification time is what resume cares about:
+// it's the session you most recently touched. Returns an error if none exist.
+func latestJournalPath() (string, error) {
+	return latestJournalIn(runsDir())
+}
+
+func latestJournalIn(dir string) (string, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return "", fmt.Errorf("no journals found in %s", dir)
+		}
+		return "", err
+	}
+	var newest string
+	var newestMod time.Time
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".jsonl") {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil {
+			continue
+		}
+		if newest == "" || info.ModTime().After(newestMod) {
+			newest, newestMod = filepath.Join(dir, e.Name()), info.ModTime()
+		}
+	}
+	if newest == "" {
+		return "", fmt.Errorf("no journals found in %s", dir)
+	}
+	return newest, nil
 }
 
 func newRunID(name string) string {
